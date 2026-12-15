@@ -1,9 +1,5 @@
 import json
 from netaddr import IPNetwork
-from django.contrib.contenttypes.models import ContentType
-from virtualization.models import VirtualMachine, VMInterface
-from ipam.models import IPAddress
-from dcim.models import Device, Interface
 from packaging import version
 from netbox.settings import VERSION
 
@@ -115,33 +111,6 @@ def extract_primary_ip(obj, labels: LabelDict):
 
     if getattr(obj, "primary_ip6", None) is not None:
         labels["primary_ip6"] = str(IPNetwork(obj.primary_ip6.address).ip)
-
-
-def extract_ips(obj, labels: LabelDict):
-    if isinstance(obj, Device):
-        interfaces = Interface.objects.filter(device__id=obj.pk).values("pk")
-        object_type = ContentType.objects.get_for_model(Interface)
-    elif isinstance(obj, VirtualMachine):
-        interfaces = VMInterface.objects.filter(virtual_machine__id=obj.pk).values("pk")
-        object_type = ContentType.objects.get_for_model(VMInterface)
-    else:
-        return
-
-    ips = IPAddress.objects.filter(assigned_object_type=object_type, assigned_object_id__in=interfaces).values(
-        "address", "dns_name"
-    )
-
-    for ip in ips:
-        suffix = ip.get("dns_name").split(".")[0].split("-")[-1]
-        if suffix == "int":
-            labels["int_ip"] = str(ip.get("address").ip)
-            labels["int_name"] = ip.get("dns_name")
-        elif suffix == "ext":
-            labels["ext_ip"] = str(ip.get("address").ip)
-            labels["ext_name"] = ip.get("dns_name")
-        elif suffix == "vpn":
-            labels["vpn_ip"] = str(ip.get("address").ip)
-            labels["vpn_name"] = ip.get("dns_name")
 
 
 def extract_oob_ip(obj, labels: LabelDict):
